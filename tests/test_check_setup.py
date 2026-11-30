@@ -4,7 +4,7 @@ import pytest
 
 import check_setup
 
-KEY = "AIzaFAKEKEYFAKEKEYFAKEKEYFAKEKEY12345"
+KEY = "fake-test-key-not-a-real-credential-0001"
 
 
 class Http429(Exception):
