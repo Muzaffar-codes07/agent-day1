@@ -1,0 +1,13 @@
+{
+  "_note": "Made-up practice data for the workshop.",
+  "events": [
+    {"date": "2026-12-01", "time": "10:00", "title": "Mid-term exams begin", "place": "Exam halls"},
+    {"date": "2026-12-08", "time": "14:00", "title": "Placement talk: product companies", "place": "Seminar hall"},
+    {"date": "2026-12-11", "time": "16:00", "title": "Coding club weekly contest", "place": "CB Lab"},
+    {"date": "2026-12-15", "time": "11:00", "title": "Project review, 4th years", "place": "Department office"},
+    {"date": "2026-12-19", "time": "15:00", "title": "Agentic CTF setup clinic", "place": "CB Lab"},
+    {"date": "2026-12-22", "time": "09:00", "title": "Agentic CTF Day 1: build and attack agents", "place": "CB Lab, 1st floor"},
+    {"date": "2026-12-23", "time": "09:30", "title": "Agentic CTF Day 2: the arena", "place": "CB Lab, 1st floor"},
+    {"date": "2026-12-24", "time": "12:00", "title": "Last day before winter break", "place": "Campus"}
+  ]
+}
