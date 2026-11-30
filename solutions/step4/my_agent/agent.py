@@ -1,6 +1,6 @@
 """Your campus helper agent.
 
-Run from the agent-day1 folder:  adk run my_agent   (or: adk web)
+How to run it: see the build steps table in README.md.
 """
 import os
 

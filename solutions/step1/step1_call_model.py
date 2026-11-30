@@ -1,6 +1,6 @@
 """Step 1: call the model from code.
 
-Run:  python step1_call_model.py
+How to run it: see the build steps table in README.md.
 """
 import os
 

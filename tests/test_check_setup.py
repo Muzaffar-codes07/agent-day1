@@ -110,3 +110,68 @@ def test_report_never_contains_the_key(capsys):
 def test_usage_without_args_exit_2(capsys):
     assert check_setup.main([]) == 2
     assert "Usage" in capsys.readouterr().out
+
+
+# ---- review fixes -------------------------------------------------------------
+import http.client  # noqa: E402
+import shutil  # noqa: E402
+import subprocess  # noqa: E402
+from pathlib import Path  # noqa: E402
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def test_ps1_files_are_ascii_only():
+    for f in ROOT.glob("*.ps1"):
+        assert f.read_bytes().isascii(), f"{f.name} must be ASCII for Windows PowerShell 5.1"
+
+
+@pytest.mark.skipif(not shutil.which("powershell.exe"), reason="needs Windows PowerShell 5.1")
+def test_check_ps1_parses_in_windows_powershell_51():
+    script = ("$e = $null; [void][System.Management.Automation.Language.Parser]::ParseFile("
+              f"'{ROOT / 'check.ps1'}', [ref]$null, [ref]$e); $e.Count")
+    out = subprocess.run(["powershell.exe", "-NoProfile", "-Command", script],
+                         capture_output=True, text=True, timeout=60)
+    assert out.stdout.strip() == "0", out.stdout + out.stderr
+
+
+def test_python_floor_is_3_11(monkeypatch, capsys):
+    monkeypatch.setattr(check_setup.sys, "version_info", (3, 10, 12, "final", 0))
+    check_setup.main(["R", "C"], model_call=ok_model, post=recorder())
+    assert "[FAIL] Python 3.10.12 — install Python 3.11 or newer" in capsys.readouterr().out
+
+
+class Http404(Exception):
+    code = 404
+
+
+def test_model_404_says_update_folder(capsys):
+    def model(prompt):
+        raise Http404("model not found")
+
+    check_setup.main(["R", "C"], model_call=model, post=recorder())
+    assert "model not available" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("exc", [ValueError("Expecting value"), http.client.HTTPException("bad")])
+def test_non_json_or_broken_platform_reply_no_traceback(exc, capsys):
+    def post(url, payload):
+        raise exc
+
+    assert check_setup.main(["R", "C"], model_call=ok_model, post=post) == 1
+    out = capsys.readouterr().out
+    assert "unexpected reply" in out and "Traceback" not in out
+
+
+def test_placeholder_message_says_update_folder(monkeypatch, capsys):
+    monkeypatch.delenv("CTF_PLATFORM_URL")
+    check_setup.main(["R", "C"], model_call=ok_model, post=recorder())
+    assert "update this folder (git pull, or download the ZIP again)" in capsys.readouterr().out
+
+
+def test_readme_runs_everything_through_venv_python():
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    assert "`adk run" not in readme and "`python step1" not in readme
+    assert r".venv\Scripts\python -m google.adk.cli web" in readme
+    assert "powershell -ExecutionPolicy Bypass -File .\check.ps1" in readme
+    assert "3.10" not in readme

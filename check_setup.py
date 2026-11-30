@@ -7,6 +7,7 @@ Checks Python, ADK, your API key and one real Gemini call, then reports the resu
 the event platform. Your API key never leaves this laptop: the report holds only your
 roll number, setup code, Python and ADK versions, and whether the model call worked.
 """
+import http.client
 import json
 import os
 import sys
@@ -18,6 +19,8 @@ PLATFORM_URL = "https://REPLACE-AFTER-DEPLOY.invalid"  # set once the platform i
 MODEL = os.environ.get("CTF_MODEL", "gemini-2.5-flash")
 ENV_FILE = Path(__file__).resolve().parent / ".env"
 EXAMPLE_KEY = "paste-your-ai-studio-key-here"
+MIN_PYTHON = (3, 11)  # google-adk 2.x requires Python 3.11+
+UPDATE_HINT = "update this folder (git pull, or download the ZIP again)"
 
 
 def _pass(what: str) -> None:
@@ -54,6 +57,8 @@ def _model_error_hint(exc: Exception) -> str:
     code = getattr(exc, "code", None) or getattr(exc, "status_code", None)
     if code in (400, 401, 403):
         return "key rejected — create a new key in AI Studio with a personal Gmail"
+    if code == 404:
+        return f"model not available — {UPDATE_HINT}, then run again"
     if code == 429:
         return "quota hit — wait a minute and run again"
     if isinstance(exc, (ConnectionError, OSError)) or "connect" in type(exc).__name__.lower():
@@ -63,7 +68,8 @@ def _model_error_hint(exc: Exception) -> str:
 
 def main(argv: list[str], model_call=None, post=None) -> int:
     if len(argv) != 2:
-        print("Usage: check.ps1 ROLL_NUMBER SETUP_CODE   (your setup code is on the event Team page)")
+        print(r"Usage: powershell -ExecutionPolicy Bypass -File .\check.ps1 ROLL_NUMBER SETUP_CODE")
+        print("   or: ./check.sh ROLL_NUMBER SETUP_CODE   (your setup code is on your Team page)")
         return 2
     roll, code = argv
     model_call = model_call or _real_model_call
@@ -72,11 +78,11 @@ def main(argv: list[str], model_call=None, post=None) -> int:
 
     # 1. Python
     py = ".".join(map(str, sys.version_info[:3]))
-    if sys.version_info >= (3, 10):
+    if tuple(sys.version_info[:2]) >= MIN_PYTHON:
         _pass(f"Python {py}")
     else:
         local_ok = False
-        _fail(f"Python {py}", "install Python 3.10 or newer")
+        _fail(f"Python {py}", "install Python 3.11 or newer")
 
     # 2. ADK
     adk = ""
@@ -124,15 +130,21 @@ def main(argv: list[str], model_call=None, post=None) -> int:
     # 5. Report to the platform
     base = os.environ.get("CTF_PLATFORM_URL", PLATFORM_URL).rstrip("/")
     if base == PLATFORM_URL:
-        print("Platform not live yet — your local setup is "
-              + ("OK" if local_ok else "not ready")
-              + "; run this again after registration opens.")
+        print("Platform not live yet — your laptop is "
+              + ("ready" if local_ok else "not ready yet")
+              + f". Once registration opens, {UPDATE_HINT} and run this again to get verified.")
         return 0 if local_ok else 1
     payload = {"roll": roll, "code": code, "python": py, "adk": adk, "model_ok": model_ok}
     try:
         status, body = post(f"{base}/api/setup-check", payload)
     except OSError:
         print(f"Could not reach the platform at {base} — check your internet and run again.")
+        return 1
+    except (ValueError, http.client.HTTPException):  # e.g. a Wi-Fi login page instead of JSON
+        print(f"Got an unexpected reply from {base} — if your Wi-Fi needs a login, sign in and run again.")
+        return 1
+    if not isinstance(body, dict):
+        print(f"Got an unexpected reply from {base} — ask in the help group.")
         return 1
     print(f"Platform: {body.get('message', 'no message')}")
     return 0 if local_ok and status == 200 and body.get("status") == "verified" else 1
