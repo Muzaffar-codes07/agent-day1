@@ -36,6 +36,29 @@ Try questions like *"When is the next Route 1 bus after 7:30?"* or *"What's on 2
 
 (Change `step3` to the step you want.)
 
+## 3. Setup check
+
+Your **setup code** is on your Team page on the event platform. From inside this folder:
+
+| Windows | macOS / Linux |
+|---|---|
+| `.\check.ps1 24B81A05MA K7Q2XM` | `./check.sh 24B81A05MA K7Q2XM` |
+
+The first run creates a `.venv` and installs packages, which takes a few minutes. You should see four `[PASS]` lines and `Setup verified`. Your API key never leaves your laptop.
+
+If PowerShell says *running scripts is disabled*, run this instead:
+`powershell -ExecutionPolicy Bypass -File .\check.ps1 24B81A05MA K7Q2XM`
+
+| You see | Fix |
+|---|---|
+| `[FAIL] Python` | Install Python 3.10 or newer from python.org and tick *Add python.exe to PATH* |
+| `[FAIL] Gemini API key` | Copy `.env.example` to `.env` and paste your AI Studio key |
+| `key rejected` | Create a new key in AI Studio with a **personal** Gmail |
+| `quota hit` | Wait a minute and run again |
+| `no internet` | Check your connection |
+| `Roll number or setup code is wrong` | Copy both again from your Team page |
+| `Platform not live yet` | Your laptop is fine; run again after registration opens |
+
 ## What's in here
 
 - `campus_tools.py`: the tools (bus timings, events). The model reads each docstring to decide when to call a tool.
