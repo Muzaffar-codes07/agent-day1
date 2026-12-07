@@ -15,7 +15,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-PLATFORM_URL = "https://REPLACE-AFTER-DEPLOY.invalid"  # set once the platform is live
+PLATFORM_URL = "https://ctf-web-744436426679.asia-south1.run.app"  # CTF_PLATFORM_URL overrides it
 MODEL = os.environ.get("CTF_MODEL", "gemini-2.5-flash")
 ENV_FILE = Path(__file__).resolve().parent / ".env"
 EXAMPLE_KEY = "paste-your-ai-studio-key-here"
@@ -129,7 +129,7 @@ def main(argv: list[str], model_call=None, post=None) -> int:
 
     # 5. Report to the platform
     base = os.environ.get("CTF_PLATFORM_URL", PLATFORM_URL).rstrip("/")
-    if base == PLATFORM_URL:
+    if "REPLACE-AFTER-DEPLOY" in base:
         print("Platform not live yet — your laptop is "
               + ("ready" if local_ok else "not ready yet")
               + f". Once registration opens, {UPDATE_HINT} and run this again to get verified.")

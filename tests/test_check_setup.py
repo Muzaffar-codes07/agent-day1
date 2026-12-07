@@ -5,6 +5,8 @@ import pytest
 import check_setup
 
 KEY = "fake-test-key-not-a-real-credential-0001"
+LIVE_URL = "https://ctf-web-744436426679.asia-south1.run.app"
+PLACEHOLDER_URL = "https://REPLACE-AFTER-DEPLOY.invalid"
 
 
 class Http429(Exception):
@@ -86,7 +88,7 @@ def test_platform_unreachable_prints_one_line_exit_1_no_traceback(capsys):
 
 
 def test_placeholder_url_exits_0_when_local_checks_pass(monkeypatch, capsys):
-    monkeypatch.delenv("CTF_PLATFORM_URL")
+    monkeypatch.setenv("CTF_PLATFORM_URL", PLACEHOLDER_URL)
     post = recorder()
     assert check_setup.main(["R", "C"], model_call=ok_model, post=post) == 0
     assert "Platform not live yet" in capsys.readouterr().out
@@ -164,7 +166,7 @@ def test_non_json_or_broken_platform_reply_no_traceback(exc, capsys):
 
 
 def test_placeholder_message_says_update_folder(monkeypatch, capsys):
-    monkeypatch.delenv("CTF_PLATFORM_URL")
+    monkeypatch.setenv("CTF_PLATFORM_URL", PLACEHOLDER_URL)
     check_setup.main(["R", "C"], model_call=ok_model, post=recorder())
     assert "update this folder (git pull, or download the ZIP again)" in capsys.readouterr().out
 
@@ -175,3 +177,43 @@ def test_readme_runs_everything_through_venv_python():
     assert r".venv\Scripts\python -m google.adk.cli web" in readme
     assert "powershell -ExecutionPolicy Bypass -File .\check.ps1" in readme
     assert "3.10" not in readme
+
+
+# ---- W11: live platform URL ---------------------------------------------------
+def test_default_platform_url_is_the_live_platform():
+    assert check_setup.PLATFORM_URL == LIVE_URL
+
+
+def test_default_url_reports_to_the_live_platform(monkeypatch, capsys):
+    # Regression: the old guard `base == PLATFORM_URL` skipped the report whenever
+    # CTF_PLATFORM_URL was unset, so a participant on the live default never got verified.
+    monkeypatch.delenv("CTF_PLATFORM_URL")
+    post = recorder()
+    assert check_setup.main(["24B81A05MA", "K7Q2XM"], model_call=ok_model, post=post) == 0
+    assert [url for url, _ in post.sent] == [f"{LIVE_URL}/api/setup-check"]
+    out = capsys.readouterr().out
+    assert "Platform: Setup verified" in out and "Platform not live yet" not in out
+
+
+def test_live_url_override_with_trailing_slash_reports(monkeypatch):
+    monkeypatch.setenv("CTF_PLATFORM_URL", LIVE_URL + "/")
+    post = recorder()
+    check_setup.main(["R", "C"], model_call=ok_model, post=post)
+    assert [url for url, _ in post.sent] == [f"{LIVE_URL}/api/setup-check"]
+
+
+def test_placeholder_default_in_an_old_copy_skips_the_report(monkeypatch, capsys):
+    monkeypatch.delenv("CTF_PLATFORM_URL")
+    monkeypatch.setattr(check_setup, "PLATFORM_URL", PLACEHOLDER_URL)
+    post = recorder()
+    assert check_setup.main(["R", "C"], model_call=ok_model, post=post) == 0
+    assert post.sent == []
+    assert "Platform not live yet" in capsys.readouterr().out
+
+
+def test_placeholder_with_a_failing_local_check_exits_1(monkeypatch, capsys):
+    monkeypatch.setenv("CTF_PLATFORM_URL", PLACEHOLDER_URL)
+    post = recorder()
+    assert check_setup.main(["R", "C"], model_call=lambda p: "nope", post=post) == 1
+    assert post.sent == []
+    assert "not ready yet" in capsys.readouterr().out
